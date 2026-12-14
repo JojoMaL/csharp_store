@@ -1,75 +1,42 @@
 using AventStack.ExtentReports;
-using System.Collections.Generic;
 
-namespace SeleniumFramework.Utils
+namespace CsharpStore.Utils
 {
-    public class ExtentTestManager
+    /// <summary>Keeps the Extent test of the current thread, so steps go to the right test.</summary>
+    public static class ExtentTestManager
     {
-        private static Dictionary<int, ExtentTest> _testMap = new Dictionary<int, ExtentTest>();
-        private static object _lock = new object();
+        private static readonly Dictionary<int, ExtentTest> Tests = new();
+        private static readonly object Lock = new();
 
-        public static ExtentTest CreateTest(string testName, string description = "")
+        private static int ThreadId => Environment.CurrentManagedThreadId;
+
+        public static void CreateTest(string name, string description)
         {
-            lock (_lock)
+            lock (Lock)
             {
-                var extent = ExtentManager.GetExtent();
-                var test = extent.CreateTest(testName, description);
-                
-                // Guardar referencia del test
-                var threadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
-                if (_testMap.ContainsKey(threadId))
-                {
-                    _testMap[threadId] = test;
-                }
-                else
-                {
-                    _testMap.Add(threadId, test);
-                }
-
-                return test;
+                Tests[ThreadId] = ExtentManager.GetExtent().CreateTest(name, description);
             }
         }
 
         public static ExtentTest? GetTest()
         {
-            lock (_lock)
+            lock (Lock)
             {
-                var threadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
-                return _testMap.ContainsKey(threadId) ? _testMap[threadId] : null;
+                return Tests.GetValueOrDefault(ThreadId);
             }
         }
 
         public static void RemoveTest()
         {
-            lock (_lock)
+            lock (Lock)
             {
-                var threadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
-                if (_testMap.ContainsKey(threadId))
-                {
-                    _testMap.Remove(threadId);
-                }
+                Tests.Remove(ThreadId);
             }
         }
 
-        // Métodos helper para agregar información con emojis
-        public static void LogStep(string stepDescription)
-        {
-            GetTest()?.Info($"▶️ {stepDescription}");
-        }
-
-        public static void LogSuccess(string message)
-        {
-            GetTest()?.Pass($"✅ {message}");
-        }
-
-        public static void LogWarning(string message)
-        {
-            GetTest()?.Warning($"⚠️ {message}");
-        }
-
-        public static void LogError(string message)
-        {
-            GetTest()?.Fail($"❌ {message}");
-        }
+        public static void LogStep(string message) => GetTest()?.Info(message);
+        public static void LogPass(string message) => GetTest()?.Pass(message);
+        public static void LogFail(string message) => GetTest()?.Fail(message);
+        public static void LogSkip(string message) => GetTest()?.Skip(message);
     }
 }

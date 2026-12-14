@@ -1,61 +1,37 @@
 using OpenQA.Selenium;
 
-namespace selenium_tineda_csharp.Pages
+namespace CsharpStore.Pages
 {
     public class LoginPage : BasePage
     {
-        private By _usernameField = By.Id("field-email");
-        private By _passwordField = By.Id("field-password");
-        private By _loginButton = By.Id("submit-login"); 
-        private By _logoutLink = By.XPath("//a[contains(text(),'Sign out')]");
-        private By _loginError = By.XPath("//li[contains(text(),'Authentication') or contains(text(),'error')]");
+        private readonly By _email = By.Id("field-email");
+        private readonly By _password = By.Id("field-password");
+        private readonly By _submit = By.Id("submit-login");
+        private readonly By _signOut = By.CssSelector("a.logout");
+        private readonly By _error = By.CssSelector(".alert-danger");
 
-        public LoginPage(IWebDriver driver) : base(driver)
+        public LoginPage(IWebDriver driver) : base(driver) { }
+
+        public void Open()
         {
+            base.Open("?controller=authentication");
         }
 
-        public void GoToLoginPage(string url)
+        public void Login(string email, string password)
         {
-            NavigateTo(url);
+            Type(_email, email);
+            Type(_password, password);
+            Click(_submit);
+            WaitForPageLoad();
         }
 
-        public void Login(string username, string password)
-        {
-            Type(_usernameField, username);
-            Type(_passwordField, password);
-            Click(_loginButton);
-        }
+        public bool IsLoggedIn() => IsVisible(_signOut);
 
-        public bool IsLoggedIn()
-        {
-            return IsElementDisplayed(_logoutLink, 5);
-        }
+        public string ErrorMessage => TextOf(_error);
 
-        public bool IsLoginErrorDisplayed()
-        {
-            return IsElementDisplayed(_loginError, 5);
-        }
+        /// <summary>True when the browser itself blocks an empty email (HTML "required" attribute).</summary>
+        public bool IsEmailRequired => WaitForVisible(_email).GetDomAttribute("required") != null;
 
-        public string GetLoginErrorText()
-        {
-            if (IsLoginErrorDisplayed())
-                return Driver.FindElement(_loginError).Text;
-            return string.Empty;
-        }
-
-        public bool IsEmailFieldRequired()
-        {
-            try
-            {
-                var emailField = Driver.FindElement(By.Id("field-email"));
-                // ✅ Actualizado a GetDomAttribute (required es un atributo HTML)
-                var isRequired = emailField.GetDomAttribute("required") != null;
-                return isRequired;
-            }
-            catch
-            {
-                return false;
-            }
-        }
+        public bool IsPasswordRequired => WaitForVisible(_password).GetDomAttribute("required") != null;
     }
 }

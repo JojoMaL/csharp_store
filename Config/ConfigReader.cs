@@ -1,26 +1,39 @@
-using System;
-using System.IO;
 using Newtonsoft.Json.Linq;
 
-namespace SeleniumFramework.Config
+namespace CsharpStore.Config
 {
-    public class ConfigReader
+    /// <summary>
+    /// Reads config.json once. The HEADLESS environment variable overrides
+    /// the "headless" value, so CI can run without a window and without editing the file.
+    /// </summary>
+    public static class ConfigReader
     {
-        private static JObject? _config;
+        private static readonly JObject Config = Load();
 
-        static ConfigReader()
+        private static JObject Load()
         {
-            var configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
-            var json = File.ReadAllText(configPath);
-            _config = JObject.Parse(json);
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
+            return JObject.Parse(File.ReadAllText(path));
         }
 
-        public static string? GetValue(string key)
+        public static string BaseUrl =>
+            Config["baseUrl"]?.ToString()
+            ?? throw new InvalidOperationException("config.json has no baseUrl");
+
+        public static string Browser => Config["browser"]?.ToString() ?? "chrome";
+
+        public static bool Headless
         {
-            return _config?[key]?.ToString();
+            get
+            {
+                var fromEnv = Environment.GetEnvironmentVariable("HEADLESS");
+                if (!string.IsNullOrEmpty(fromEnv))
+                    return fromEnv.Equals("true", StringComparison.OrdinalIgnoreCase);
+                return Config["headless"]?.Value<bool>() ?? false;
+            }
         }
 
-        public static string? BaseUrl => GetValue("baseUrl");
-        public static string? Browser => GetValue("browser");
+        public static TimeSpan Timeout =>
+            TimeSpan.FromSeconds(Config["timeoutSeconds"]?.Value<int>() ?? 10);
     }
 }

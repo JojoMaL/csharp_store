@@ -1,4 +1,6 @@
 {
   "baseUrl": "https://teststore.automationtesting.co.uk/index.php",
-  "browser": "chrome"
+  "browser": "chrome",
+  "headless": false,
+  "timeoutSeconds": 10
 }

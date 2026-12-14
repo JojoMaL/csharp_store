@@ -1,179 +1,68 @@
-# 🧪 Selenium C# Automation Framework
+# Test Store: Selenium C# automation framework
 
-Framework de automatización web end-to-end para una tienda online, construido con **Selenium WebDriver**, **C#**, **NUnit** y el patrón **Page Object Model (POM)**. Incluye doble reporte de resultados: **ExtentReports** (HTML autocontenido) y **Allure** (reporte interactivo).
+End-to-end UI tests for a demo online shop ([teststore.automationtesting.co.uk](https://teststore.automationtesting.co.uk/index.php)), built with **Selenium WebDriver**, **C#** and **NUnit**, using the **Page Object Model**. Each run produces two reports: **ExtentReports** (one HTML file) and **Allure** (interactive), with a screenshot attached to every failed test.
 
-## 🚀 Características
+## What is tested
 
-- ✅ Page Object Model (POM)
-- ✅ Selenium WebDriver + ChromeDriver gestionado automáticamente
-- ✅ NUnit como framework de testing
-- ✅ Reportes en HTML con **ExtentReports**
-- ✅ Reportes interactivos con **Allure**
-- ✅ Screenshots automáticos en fallos (adjuntos a ambos reportes)
-- ✅ Configuración centralizada vía `config.json`
-- ✅ Logs detallados por paso (`LogInfo`, `LogPass`, `LogFail`, `LogWarning`)
+| Area | Tests | What they check |
+|---|---|---|
+| Login | 4 | Home page opens; valid login shows Sign out; wrong password shows "Authentication failed."; empty fields are blocked by the browser |
+| Search | 7 | A product name returns only matching products; common terms (Mug, Cushion, Frame) each return a product named after them; nonsense and empty searches show "No matches"; a result opens the right product |
+| Navigation | 7 | Top menu lists the 3 categories; each category opens with products and the right breadcrumb; moving between categories; product breadcrumb shows the full path; Home breadcrumb goes back |
+| Cart | 9 | New cart is empty; added product appears in the chosen size; two products both appear; remove a line; type quantity 3; type 0 removes the product; minus at 1 removes the product; cart keeps the same contents after navigating; one click adds only that product (known bug, see below) |
 
-## 📋 Pre-requisitos
+Every test has **one expected result**. If the store does something else, the test fails.
 
-- [.NET SDK 8.0](https://dotnet.microsoft.com/download) o superior
-- Google Chrome instalado
-- (Opcional, solo para el reporte Allure) [Allure Commandline](https://allurereport.org/docs/install/) — se puede instalar con `npm install -g allure-commandline` o `scoop install allure`
+Because of BUG-002 the cart can hold items a test did not add. So cart tests find **their own line** by product name and size (`CartPage.FindLine`) and check that line, instead of assuming the cart holds only what the test added.
 
-## 🏗️ Estructura del proyecto
+## Bugs found by this suite
+
+| ID | Bug | Test |
+|---|---|---|
+| BUG-002 | **Add to cart puts products the visitor did not choose in the cart.** A fresh browser with an empty cart adds one Hummingbird T-shirt in size L, and the cart then also holds the same T-shirt in another size (S or M), sometimes with quantity 2 or 3. One add-to-cart request is sent. Two separate sessions do not see each other's carts, so the extra items come from the add itself. | `AddToCart_OneClick_AddsOnlyThatProduct`, marked `[Ignore]` with the bug ID so the run stays green. Remove the `[Ignore]` line when the bug is fixed. |
+
+## How it is built
+
+- **Page Object Model** (`Pages/`): each page holds its locators and actions. Tests only call page methods and assert.
+- **Explicit waits only** (`BasePage`): every wait polls for a condition (element visible, URL changed, AJAX finished). No `Thread.Sleep`, and the implicit wait is off, because mixing the two makes timing unpredictable.
+- **Configuration** (`config.json`): base URL, browser, headless mode and wait timeout. Setting the `HEADLESS=true` environment variable overrides the file, for CI.
+- **Categories**: `Smoke` for the critical path, `Regression` for the rest.
+- **Reports**: `Step("...")` in a test writes the step to the console, Allure and Extent at once. On failure, a screenshot goes to both reports.
 
 ```
 csharp_store/
-├── Config/                    # Lectura de configuración
-│   └── ConfigReader.cs
-├── Drivers/                   # Ciclo de vida del WebDriver
-│   └── DriverManager.cs
-├── Pages/                     # Page Objects
-│   ├── BasePage.cs
-│   ├── HomePage.cs
-│   ├── LoginPage.cs
-│   ├── SearchPage.cs
-│   ├── CategoryPage.cs
-│   ├── ProductPage.cs
-│   └── CartPage.cs
-├── Tests/                     # Suites de test
-│   ├── BaseTest.cs            # Setup/TearDown, logging y wiring de reportes
-│   ├── GlobalTestSetup.cs     # Abre/cierra el reporte HTML una sola vez por corrida
-│   ├── LoginTest.cs
-│   ├── NavegationTest.cs
-│   ├── SearchTest.cs
-│   └── CartTest.cs
-├── Utils/                     # Utilidades de reporte
-│   ├── ExtentManager.cs       # Configura y escribe el reporte HTML
-│   └── ExtentTestManager.cs   # Registra pasos/resultados por test
-├── config.json                 # baseUrl y browser a usar
-├── allureConfig.json           # Carpeta donde Allure escribe sus resultados crudos
-└── selenium_tienda_csharp.csproj
+├── Config/ConfigReader.cs     # Reads config.json (+ HEADLESS env var)
+├── Drivers/DriverManager.cs   # Creates and closes Chrome, one per test
+├── Pages/                     # Page objects: BasePage, Home, Login, Search, Category, Product, Cart
+├── Tests/                     # BaseTest (setup, teardown, screenshots) + test classes
+├── Utils/                     # ExtentReports helpers
+└── config.json
 ```
 
-> `Reports/`, `Screenshots/`, `bin/` y `obj/` no están versionados (ver `.gitignore`): se generan automáticamente al ejecutar los tests, por eso no aparecen en un clon nuevo del repositorio.
+## Running the tests
 
-## ⚙️ Configuración
-
-Editá `config.json` para apuntar a otro ambiente o navegador:
-
-```json
-{
-  "baseUrl": "https://teststore.automationtesting.co.uk/index.php",
-  "browser": "chrome"
-}
-```
-
-## 🧪 Ejecutar los tests
+Requirements: [.NET SDK 8](https://dotnet.microsoft.com/download) and Google Chrome. Selenium downloads the matching ChromeDriver on its own.
 
 ```bash
-# Restaurar dependencias (primera vez)
-dotnet restore
-
-# Correr todos los tests
-dotnet test
-
-# Correr una categoría específica (ej: solo pruebas de humo)
-dotnet test --filter "TestCategory=Smoke"
-
-# Con salida detallada en consola
-dotnet test --logger "console;verbosity=detailed"
+dotnet test                                   # all tests
+dotnet test --filter "TestCategory=Smoke"     # smoke tests only
+HEADLESS=true dotnet test                     # without opening a browser window
 ```
 
-## 📊 Dónde encontrar el reporte de resultados
+## Reports
 
-Este proyecto genera **dos** reportes distintos en cada corrida:
+**Extent (HTML):** written to `bin/Debug/net8.0/Reports/TestReport_<date>.html`. The path is printed at the end of the run.
 
-### 1. Reporte HTML (ExtentReports)
-
-Se crea automáticamente en la carpeta `Reports/` **dentro de la carpeta de salida del build** (no en la raíz del proyecto), con un nombre con fecha y hora, por ejemplo `TestReport_20260703_143000.html`.
-
-Al finalizar `dotnet test`, la consola imprime la ruta exacta:
-```
-📊 Reporte generado exitosamente en: /ruta/completa/TestReport_20260703_143000.html
-```
-
-Rutas típicas según el sistema operativo:
+**Allure:** raw results go to `allure-results/`. To see the report, install the [Allure command line](https://allurereport.org/docs/install/) and run:
 
 ```bash
-# macOS / Linux
-open "$(find bin/Debug/net8.0/Reports -name '*.html' | sort | tail -1)"
-
-# Windows (PowerShell)
-Invoke-Item (Get-ChildItem -Path .\bin\Debug\net8.0\Reports -Filter *.html | Sort-Object Name | Select-Object -Last 1).FullName
-```
-
-Si la carpeta `Reports/` no aparece, confirmá que corriste `dotnet test` al menos una vez después de clonar el repositorio — al ser una carpeta ignorada por git, no viene incluida en el clon.
-
-### 2. Reporte interactivo (Allure)
-
-Los tests están decorados con `[AllureNUnitAttribute]`, así que cada corrida escribe resultados crudos (JSON) en la carpeta `allure-results/` (definida en `allureConfig.json`). Ese JSON **no es el reporte final**: hace falta generarlo con el Allure Commandline:
-
-```bash
-# Generar el reporte HTML a partir de los resultados
-allure generate allure-results --clean -o allure-report
-
-# Generarlo y abrirlo directamente en el navegador
 allure serve allure-results
 ```
 
-## 📝 Extender el framework
+## A note on the demo store
 
-### Agregar un nuevo Page Object
+The store is a public practice site shared by many people. It is sometimes down ("The page you are looking for is temporarily unavailable") and other people's activity can change its data. A failure is worth one rerun before it is treated as a bug. For the same reason this repo has no CI workflow: a red build caused by the site being down would say nothing about the tests.
 
-```csharp
-using OpenQA.Selenium;
+## Author
 
-namespace selenium_tineda_csharp.Pages
-{
-    public class LoginPage : BasePage
-    {
-        private By _usernameField = By.Id("username");
-        private By _passwordField = By.Id("password");
-
-        public LoginPage(IWebDriver driver) : base(driver)
-        {
-        }
-
-        public void Login(string username, string password)
-        {
-            Type(_usernameField, username);
-            Type(_passwordField, password);
-        }
-    }
-}
-```
-
-### Agregar un nuevo test
-
-```csharp
-using NUnit.Framework;
-
-namespace selenium_tineda_csharp.Test
-{
-    [TestFixture]
-    public class LoginTests : BaseTest
-    {
-        [Test]
-        public void Test_Login()
-        {
-            LogInfo("Iniciando test de login");
-            // Tu código aquí
-            LogPass("Login exitoso");
-        }
-    }
-}
-```
-
-Los métodos `LogInfo`, `LogPass`, `LogFail`, `LogWarning` y `LogStep` de `BaseTest` quedan reflejados automáticamente tanto en el reporte de Allure como en el HTML de ExtentReports, así que no hace falta llamar a ambos reporteros por separado.
-
-## 🩺 Troubleshooting
-
-| Problema | Causa probable | Solución |
-|---|---|---|
-| No encuentro la carpeta `Reports/` | Es una carpeta generada, ignorada por git | Corré `dotnet test` primero |
-| `allure` no se reconoce como comando | Allure Commandline no está instalado | `npm install -g allure-commandline` |
-| El reporte HTML queda vacío o a medias | La corrida se interrumpió antes de terminar | `GlobalTestSetup` hace flush del reporte en `OneTimeTearDown`; esperá a que la corrida termine sola |
-
-## ✉️ Contacto
-
-Jose Mantecon Luengas — mantecon95@gmail.com
+**Jose Mantecon** · [GitHub](https://github.com/JojoMaL)

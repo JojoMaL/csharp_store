@@ -1,44 +1,39 @@
 using OpenQA.Selenium;
-using System.Linq;
-using System.Collections.Generic;
 
-namespace selenium_tineda_csharp.Pages
+namespace CsharpStore.Pages
 {
     public class HomePage : BasePage
     {
-        public HomePage(IWebDriver driver) : base(driver) {}
+        private readonly By _products = By.CssSelector(".products.row .product-miniature");
+        private readonly By _productTitles = By.CssSelector(".products.row .product-miniature .product-title a");
+        private readonly By _logo = By.CssSelector("#_desktop_logo a");
 
-        // Selector de todos los productos en la página
-        private By _allProducts = By.CssSelector(".products.row .product-miniature");
-        private By _homeLink = By.CssSelector("#_desktop_logo a");
+        public HomePage(IWebDriver driver) : base(driver) { }
 
-        public void GoToHomePage(string url = "https://teststore.automationtesting.co.uk/index.php")
+        public void Open()
         {
-            NavigateTo(url);
+            base.Open();
         }
 
-        // Método genérico para hacer clic en un producto por índice
-        public void ClickProductByIndex(int index)
+        public int ProductCount => Driver.FindElements(_products).Count;
+
+        /// <summary>Opens the product at the given position and returns its name as shown on the home page.</summary>
+        public string OpenProduct(int index)
         {
-            IReadOnlyCollection<IWebElement> products = Driver.FindElements(_allProducts);
-            var productList = products.ToList();
-
-            if (index < 0 || index >= productList.Count)
-                throw new ArgumentOutOfRangeException(nameof(index), "Índice de producto fuera de rango");
-
-            productList[index].Click();
+            WaitUntil(() => Driver.FindElements(_productTitles).Count > index,
+                $"The home page has no product at position {index}");
+            var link = Driver.FindElements(_productTitles)[index];
+            var name = link.Text.Trim();
+            link.Click();
+            WaitUntil(() => Driver.Url.Contains("id_product"), "Product page did not open");
+            WaitForPageLoad();
+            return name;
         }
 
-        public void GoToHome()
+        public void ClickLogo()
         {
-            Click(_homeLink);
+            Click(_logo);
+            WaitForPageLoad();
         }
-
-        public void ClickFirstProduct()
-        {
-            ClickProductByIndex(0);
-        }
-
-
     }
 }
